@@ -1,0 +1,29 @@
+name: Criar instalador
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  instalador:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extrair o zip
+        shell: bash
+        run: 7z x -y jarvis.zip && cp -r jarvis/. .
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt pyinstaller
+      - shell: bash
+        run: printf 'VERSAO = %s\nREPO = "%s"\n' "$GITHUB_RUN_NUMBER" "$GITHUB_REPOSITORY" > versao.py
+      - run: python -c "import vosk, sounddevice, piper_tts"
+      - run: pyinstaller --noconfirm --windowed --name JARVIS --collect-all vosk --collect-all _sounddevice_data --collect-all pynput --collect-all keyring --collect-all tkintermapview --collect-all piper_tts --collect-all onnxruntime --hidden-import obsws_python extras.py
+      - run: choco install innosetup -y --no-progress
+      - shell: pwsh
+        run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DVersao=${{ github.run_number }} instalador.iss'
+      - run: gh release create v${{ github.run_number }} saida/JARVIS-Setup.exe --title "JARVIS ${{ github.run_number }}" --notes "Nova versao"
+        env:
+          GH_TOKEN: ${{ github.token }}
